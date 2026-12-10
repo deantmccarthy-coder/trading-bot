@@ -78,3 +78,20 @@ information available at entry. Same universe, same 4% gap-up rule, same costs, 
 
 Conclusion: H4a's edge came from the same-day volume look-ahead; with only information available at entry
 (H6a, H6b) gap-and-go loses money. No hypothesis passed honestly, so the holdout was not opened.
+
+# Round 2: improving the live bot with bonds and gold (pre-registered before testing)
+
+## H7. Multi-asset risk control
+Assets: SPY (US stocks), IEF (7-10 year Treasuries), GLD (gold), BIL (T-bills, the cash). Same development /
+validation / holdout periods, 5 bps per side, next-open execution through backtest.run, long only, never more
+than 100% invested.
+- **A (benchmark, the live bot):** SPY volatility target 15%, rest in BIL.
+- **B (benchmark, static):** 60% SPY, 25% IEF, 15% GLD, rebalanced every month end.
+- **H7a Bot + defensive sleeve:** the live bot's SPY weight unchanged; the part it moves out of SPY goes to IEF
+  and GLD in equal halves, each only while it is above its 200-day average (otherwise that half stays in BIL).
+- **H7b Risk parity, vol-targeted:** weekly (Friday), weights inverse to each asset's 60-day volatility, then
+  scaled so the portfolio's 60-day volatility (from the 60-day covariance) is 10%, capped at 100%; rest in BIL.
+- **H7c Trend-filtered risk parity:** as H7b without the 10% scaling (fully invested), but any asset below its
+  200-day average is replaced by BIL.
+- Pass: Sharpe above A's in BOTH development and validation, AND max drawdown no more than 2 percentage points
+  worse than A's in either period. Only the best passer goes to the holdout, once.
