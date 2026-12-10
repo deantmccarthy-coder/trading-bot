@@ -69,6 +69,20 @@ def test_risk_strategies_fully_allocated_and_no_lookahead():
         pd.testing.assert_frame_equal(w.iloc[:301], strat(b).iloc[:301], obj=name)
 
 
+def test_multi_asset_strategies_fully_allocated_and_no_lookahead():
+    rng = np.random.default_rng(3)
+    cols = ["SPY", "IEF", "GLD", "BIL"]
+    a = pd.DataFrame(100 * np.exp(np.cumsum(rng.normal(0.0003, 0.012, (len(DAYS), 4)), axis=0)),
+                     index=DAYS, columns=cols)
+    b = a.copy()
+    b.iloc[301:] *= 0.6
+    for name, strat in strategies.MULTI_STRATEGIES.items():
+        w = strat(a)
+        assert (w >= -1e-12).all().all(), name
+        assert np.allclose(w.sum(axis=1), 1.0), name
+        pd.testing.assert_frame_equal(w.iloc[:301], strat(b).iloc[:301], obj=name)
+
+
 def test_strategy_weights_ignore_future_prices():
     # Changing prices after day 300 must not change any weight up to day 300.
     rng = np.random.default_rng(1)

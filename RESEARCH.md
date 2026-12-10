@@ -95,3 +95,15 @@ than 100% invested.
   200-day average is replaced by BIL.
 - Pass: Sharpe above A's in BOTH development and validation, AND max drawdown no more than 2 percentage points
   worse than A's in either period. Only the best passer goes to the holdout, once.
+
+## H7 results (development / validation), recorded after running
+| Strategy | Annual return | Sharpe | Max drawdown | Pass |
+|---|---|---|---|---|
+| A. Live bot (benchmark) | 13.8% / 9.5% | 1.17 / 0.75 | -14.7% / -18.4% | (benchmark) |
+| B. Static 60/25/15 | 12.8% / 6.6% | 1.28 / 0.61 | -20.0% / -21.0% | (benchmark) |
+| H7a Bot + IEF/GLD sleeve | 14.0% / 9.3% | 1.17 / 0.73 | -18.5% / -19.4% | no |
+| H7b Risk parity, 10% vol | 7.2% / 4.1% | 1.37 / 0.54 | -8.7% / -16.3% | no |
+| H7c Trend-filtered risk parity | 5.6% / 3.5% | 1.24 / 0.63 | -6.6% / -5.8% | no |
+
+No variant beat the live bot's Sharpe in both periods; in 2022 bonds fell with stocks, so the diversifiers did
+not help in validation. The holdout was not opened. The live bot stays as it is.

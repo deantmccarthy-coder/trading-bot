@@ -164,6 +164,74 @@ def defensive_short(closes, sym="SPY", inverse="SH", cash="BIL", target=0.15, mi
     return w
 
 
+MULTI = ("SPY", "IEF", "GLD")
+
+
+def _fridays(index):
+    s = index.to_series()
+    return (s.groupby(index.to_period("W-FRI")).transform("max") == s).values
+
+
+def _above_trend(closes, sym, sma=200):
+    c = closes[sym]
+    avg = c.rolling(sma).mean()
+    return (c > avg).where(avg.notna(), True)
+
+
+def bot_with_sleeve(closes, cash="BIL", target=0.15):
+    """H7a: the live bot's SPY weight; the de-risked part goes half to IEF and half to GLD, each only above trend."""
+    exp = vol_exposure(closes, "SPY", target)
+    rest = 1 - exp
+    w = pd.DataFrame(0.0, index=closes.index, columns=closes.columns)
+    w["SPY"] = exp
+    w["IEF"] = rest / 2 * _above_trend(closes, "IEF")
+    w["GLD"] = rest / 2 * _above_trend(closes, "GLD")
+    w[cash] = 1 - w[["SPY", "IEF", "GLD"]].sum(axis=1)
+    return w
+
+
+def _inverse_vol_weights(rets, day, assets):
+    window = rets.loc[:day, list(assets)].tail(60)
+    if len(window) < 60 or window.isna().any().any():
+        return None, None
+    inv = 1 / window.std()
+    w = inv / inv.sum()
+    return w, window.cov() * 252
+
+
+def risk_parity(closes, cash="BIL", target_vol=0.10, trend_filter=False):
+    """H7b (vol-targeted) and H7c (trend-filtered): weekly inverse-volatility weights across SPY, IEF and GLD."""
+    rets = closes[list(MULTI)].pct_change()
+    trend = {a: _above_trend(closes, a) for a in MULTI}
+    w = pd.DataFrame(np.nan, index=closes.index, columns=closes.columns)
+    for day in closes.index[_fridays(closes.index)]:
+        base, cov = _inverse_vol_weights(rets, day, MULTI)
+        if base is None:
+            continue
+        if target_vol is not None:
+            port_vol = float(np.sqrt(base.values @ cov.values @ base.values))
+            base = base * min(1.0, target_vol / port_vol)
+        if trend_filter:
+            base = base * pd.Series({a: float(trend[a].loc[day]) for a in MULTI})
+        row = pd.Series(0.0, index=closes.columns)
+        row[list(MULTI)] = base.values
+        row[cash] = 1 - base.sum()
+        w.loc[day] = row
+    start = pd.Series(0.0, index=closes.columns)
+    start[list(MULTI)] = 1 / 3
+    w = w.ffill().fillna(start)
+    return w
+
+
+MULTI_STRATEGIES = {
+    "A. Live bot: SPY vol target 15% (benchmark)": vol_target,
+    "B. Static 60/25/15 SPY/IEF/GLD (benchmark)": lambda c: fixed_mix(c, {"SPY": 0.60, "IEF": 0.25, "GLD": 0.15}),
+    "H7a Bot + IEF/GLD defensive sleeve": bot_with_sleeve,
+    "H7b Risk parity, 10% vol target": risk_parity,
+    "H7c Trend-filtered risk parity": lambda c: risk_parity(c, target_vol=None, trend_filter=True),
+}
+
+
 SHORT_STRATEGIES = {
     "SPY buy & hold (benchmark)": lambda c: buy_and_hold(c, "SPY"),
     "Current bot: vol target 15% (benchmark)": vol_target,
